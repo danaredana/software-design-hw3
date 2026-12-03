@@ -1,0 +1,68 @@
+services:
+  store-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: store
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d store"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - store-db:/var/lib/postgresql/data
+
+  build-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: builds
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d builds"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - build-db:/var/lib/postgresql/data
+
+  store-service:
+    build: ./StoreService
+    environment:
+      ConnectionStrings__DefaultConnection: Host=store-db;Database=store;Username=postgres;Password=postgres
+      ArtifactStorage__Directory: /artifacts
+    depends_on:
+      store-db:
+        condition: service_healthy
+    volumes:
+      - artifacts:/artifacts
+
+  build-service:
+    build: ./BuildService
+    environment:
+      ConnectionStrings__DefaultConnection: Host=build-db;Database=builds;Username=postgres;Password=postgres
+      StoreApi__BaseUrl: http://store-service:8080
+    depends_on:
+      build-db:
+        condition: service_healthy
+      store-service:
+        condition: service_started
+
+  gateway:
+    build: ./VyshBuild
+    environment:
+      StoreApi__BaseUrl: http://store-service:8080
+      BuildApi__BaseUrl: http://build-service:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      store-service:
+        condition: service_started
+      build-service:
+        condition: service_started
+
+volumes:
+  store-db:
+  build-db:
+  artifacts:

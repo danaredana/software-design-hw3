@@ -1,0 +1,16 @@
+.idea/
+.vs/
+*.suo
+*.user
+*.rsuser
+
+[Bb]in/
+[Oo]bj/
+TestResults/
+
+.env
+.env.*
+!.env.example
+
+/output/
+/tmp/
